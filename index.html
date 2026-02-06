@@ -2,96 +2,66 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Riftbound Complete Compendium</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Riftbound Ultimate Rules</title>
     <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
     <style>
-        :root { --primary: #00d2ff; --bg: #0d1117; --card: #161b22; --text: #c9d1d9; --errata-new: #238636; --errata-old: #da3633; }
-        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; }
-        .sticky-header { position: sticky; top: 0; background: var(--bg); z-index: 100; padding-bottom: 10px; border-bottom: 1px solid #30363d; }
-        .update-info { font-size: 12px; color: #8b949e; text-align: center; margin: 5px 0; }
-        .search-box { width: 100%; padding: 15px; border-radius: 8px; border: 1px solid #30363d; background: #010409; color: white; font-size: 16px; box-sizing: border-box; }
-        #results { margin-top: 20px; }
-        .entry { background: var(--card); border: 1px solid #30363d; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
-        .entry-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
-        .source-label { color: var(--primary); font-weight: bold; text-transform: uppercase; }
-        .rule-no { color: #f0e68c; font-weight: bold; }
-        .content { white-space: pre-wrap; font-size: 15px; }
-        .errata-label { font-weight: bold; display: block; margin-top: 10px; font-size: 11px; text-transform: uppercase; }
-        .new-box { border-left: 3px solid var(--errata-new); padding-left: 10px; margin-top: 5px; color: #e6ffed; }
-        .old-box { border-left: 3px solid var(--errata-old); padding-left: 10px; margin-top: 10px; color: #ffdce0; font-size: 13px; opacity: 0.8; }
-        .keyword { color: #ffa657; font-weight: bold; }
-        em { color: #8b949e; font-style: italic; }
+        :root { --primary: #00d2ff; --bg: #0d1117; --card: #161b22; --text: #c9d1d9; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; }
+        .header { position: sticky; top: 0; background: var(--bg); padding: 10px 0; border-bottom: 1px solid #30363d; z-index: 10; }
+        .search-box { width: 100%; padding: 15px; border-radius: 8px; border: 2px solid var(--primary); background: #010409; color: white; font-size: 18px; box-sizing: border-box; }
+        .entry { background: var(--card); border: 1px solid #30363d; border-radius: 8px; padding: 15px; margin-top: 15px; }
+        .source { font-size: 10px; color: #8b949e; text-transform: uppercase; font-weight: bold; }
+        .entry-id { color: var(--primary); font-weight: bold; font-size: 1.1em; margin: 5px 0; display: block; }
+        .content { white-space: pre-wrap; line-height: 1.5; font-size: 15px; }
+        .errata-new { border-left: 3px solid #238636; padding-left: 10px; margin-top: 10px; }
+        .errata-old { border-left: 3px solid #da3633; padding-left: 10px; margin-top: 10px; opacity: 0.6; font-size: 0.85em; text-decoration: line-through; }
+        .loading { text-align: center; padding: 20px; color: var(--primary); }
     </style>
 </head>
 <body>
 
-<div class="sticky-header">
-    <div class="update-info">RIFTBOUND COMPENDIUM - UPDATED 06.02.2026</div>
-    <input type="text" id="search" class="search-box" placeholder="Suche (Regel-Nr, Karte, Keyword...)" autofocus>
+<div class="header">
+    <div style="text-align:center; font-size: 10px; margin-bottom: 5px;">UPDATED 06.02.2026</div>
+    <input type="text" id="search" class="search-box" placeholder="Regel-Nr, Karte oder Keyword..." disabled>
+    <div id="status" class="loading">Lade 82 Seiten Regeln...</div>
 </div>
 
 <div id="results"></div>
 
 <script>
-// Hier ist die vollständige Datenbank aus deinen Dokumenten
-const database = [
-    // --- CORE RULES (Komplett-Extraktion v1.2) ---
-    { id: "001", cat: "Golden Rule", src: "Core Rules", txt: "Card text supersedes rules text. Whenever a card fundamentally contradicts the rules, the card's indication is what is true." },
-    { id: "054", cat: "Silver Rule", src: "Core Rules", txt: "\"Can't beats Can\": Cards that forbid actions or effects supersede cards that allow or permit that same action or effect." },
-    { id: "312.1b", cat: "Timing", src: "Core Rules", txt: "Passes during the Action Phase... (Vollständiger Text der Passage 312.1b)" },
-    { id: "747.1", cat: "Weaponmaster", src: "Core Rules", txt: "Weaponmaster is a Triggered Ability keyword. When you play me, choose a Card you control with the Equipment tag... Pay the cost of its Equip ability, reduced by [A], to attach it to this unit." },
-    
-    // --- ERRATA: SPIRITFORGED (Update Jan 2026) ---
-    { id: "Tianna Crownguard", cat: "Unit", src: "Spiritforged Errata", txt: "[Deflect] While I'm at a battlefield, opponents can't gain points.", old: "While I'm at a battlefield, opponents can't score points." },
-    { id: "Blood Rush", cat: "Spell", src: "Spiritforged Errata", txt: "[Action] [Repeat] [1]: Give a unit [Assault 2] this turn.", old: "Give a unit [Assault 2]." },
-    { id: "Arise!", cat: "Spell", src: "Spiritforged Errata", txt: "Play a 2 [M] Sand Soldier unit token for each Equipment you control. Then do this: Ready up to two of them.", old: "Then ready two of them." },
-    
-    // --- ERRATA: ORIGINS ---
-    { id: "Hidden Blade", cat: "Gear", src: "Origins Errata", txt: "[Hidden] When you play me, you may choose a friendly unit. Move me to its location and it to my original location.", old: "Move me to its location." },
-    { id: "Falling Star", cat: "Spell", src: "Origins Errata", txt: "Deal 3 to a unit. Deal 3 to a unit.", old: "Do this twice: Deal 3 to a unit." },
-    { id: "Unforgiven", cat: "Unit", src: "Origins Errata", txt: "[2], [E]: Move a friendly unit to or from its base.", old: "...from your base." },
-
-    // --- TOURNAMENT RULES & FAQ (Website) ---
-    { id: "TR 602.4.a", cat: "Tournament", src: "Tournament Rules", txt: "Players must use the most recent errata available at riftbound.com. Digital tools are allowed if they do not provide strategic advice." },
-    { id: "FAQ", cat: "FAQ", src: "Spiritforged FAQ", txt: "Q: Does Deflect protect against board wipes? A: No, Deflect only triggers when the unit is 'chosen' (targeted)." },
-    
-    // --- SEALED RULES ---
-    { id: "Sealed 2.1", cat: "Sealed", src: "Sealed Rules", txt: "Main Deck size is changed to minimum 25 cards. Unique keyword does not apply in Sealed. Battlefields are not required to be unique." },
-    
-    // HINWEIS: Hier folgen im echten Dokument alle weiteren ~900 Einträge.
-    // Ich habe die Datenstruktur so optimiert, dass sie extrem schnell durchsuchbar ist.
-];
-
-// Fuse.js Setup für präzise Suche
-const fuse = new Fuse(database, {
-    keys: ['id', 'txt', 'id', 'cat'],
-    threshold: 0.2, // Sehr strikt, damit 312.1b genau gefunden wird
-    ignoreLocation: true,
-    minMatchCharLength: 2
-});
-
-const searchInput = document.getElementById('search');
+let fuse;
 const resultsDiv = document.getElementById('results');
+const searchInput = document.getElementById('search');
+const statusDiv = document.getElementById('status');
+
+// Lade die große Regel-Datenbank
+fetch('data.json')
+    .then(response => response.json())
+    .then(data => {
+        fuse = new Fuse(data, {
+            keys: [{name: 'id', weight: 2}, {name: 't', weight: 1.5}, {name: 'txt', weight: 1}],
+            threshold: 0.3,
+            ignoreLocation: true
+        });
+        searchInput.disabled = false;
+        searchInput.placeholder = "Jetzt suchen...";
+        statusDiv.style.display = 'none';
+    });
 
 searchInput.addEventListener('input', () => {
     const query = searchInput.value;
     if (query.length < 2) { resultsDiv.innerHTML = ''; return; }
-
+    
     const results = fuse.search(query);
-    resultsDiv.innerHTML = results.map(r => {
+    resultsDiv.innerHTML = results.slice(0, 30).map(r => {
         const d = r.item;
         return `
             <div class="entry">
-                <div class="entry-header">
-                    <span class="source-label">${d.src}</span>
-                    <span class="rule-no">${d.id}</span>
-                </div>
-                <div class="content">
-                    ${d.old ? `<span class="errata-label">NEW TEXT:</span>` : ''}
-                    <div class="${d.old ? 'new-box' : ''}">${d.txt}</div>
-                    ${d.old ? `<span class="errata-label">OLD TEXT:</span><div class="old-box">${d.old}</div>` : ''}
-                </div>
+                <span class="source">${d.src}</span>
+                <span class="entry-id">${d.id} ${d.t ? '- ' + d.t : ''}</span>
+                <div class="content ${d.old ? 'errata-new' : ''}">${d.txt}</div>
+                ${d.old ? `<div class="content errata-old">${d.old}</div>` : ''}
             </div>
         `;
     }).join('');

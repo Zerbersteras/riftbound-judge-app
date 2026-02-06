@@ -3,42 +3,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Riftbound Rulebook Search</title>
+    <title>Riftbound Rules & Errata</title>
     <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
     <style>
-        :root { --primary: #0070f3; --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; }
-        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; }
-        .search-box { width: 100%; padding: 15px; border-radius: 8px; border: none; font-size: 18px; margin-bottom: 20px; box-sizing: border-box; }
-        .result-card { background: var(--card); padding: 15px; margin-bottom: 10px; border-radius: 8px; border-left: 5px solid var(--primary); }
-        .source-tag { font-size: 0.8em; color: #888; text-transform: uppercase; }
-        .rule-id { font-weight: bold; color: var(--primary); }
-        .highlight { background: yellow; color: black; }
+        :root { --primary: #00d2ff; --bg: #0f1215; --card: #1c2128; --text: #f0f6fc; --accent: #238636; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; line-height: 1.5; }
+        .header { text-align: center; margin-bottom: 20px; border-bottom: 1px solid #30363d; padding-bottom: 10px; }
+        .update-date { font-size: 0.8em; color: #8b949e; }
+        .search-box { width: 100%; padding: 15px; border-radius: 10px; border: 1px solid #30363d; background: #010409; color: white; font-size: 18px; margin-bottom: 20px; box-sizing: border-box; outline: none; }
+        .search-box:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.3); }
+        .result-card { background: var(--card); padding: 16px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #30363d; position: relative; }
+        .source-badge { position: absolute; top: 10px; right: 10px; font-size: 0.7em; padding: 3px 8px; border-radius: 12px; background: #30363d; color: #8b949e; }
+        .rule-id { font-weight: bold; color: var(--primary); font-size: 1.1em; margin-bottom: 5px; display: block; }
+        .new-text { color: #58a6ff; font-weight: 500; white-space: pre-wrap; display: block; margin-top: 5px; }
+        .old-text { color: #8b949e; text-decoration: line-through; font-size: 0.9em; margin-top: 8px; display: block; }
+        .highlight { background: rgba(0, 210, 255, 0.2); }
+        .tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75em; margin-right: 5px; background: #23863622; color: #3fb950; border: 1px solid #23863644; }
     </style>
 </head>
 <body>
 
-    <input type="text" id="search" class="search-box" placeholder="Suche nach 312.1b, Deflect, Hidden Blade...">
+    <div class="header">
+        <h2>Riftbound Compendium</h2>
+        <div class="update-date">Updated: 06.02.2026</div>
+    </div>
+
+    <input type="text" id="search" class="search-box" placeholder="Suche: 312.1b, Hidden Blade, Deflect..." autofocus>
     <div id="results"></div>
 
     <script>
+        // Datenbank mit strukturierten Inhalten aus deinen Dokumenten
         const database = [
-            { id: "312.1b", title: "Timing", text: "Passage aus Core Rules...", source: "Core Rules" },
-            { id: "Deflect", title: "Keyword", text: "Opponents must pay [A] to choose me...", source: "Spiritforged Errata" },
-            { id: "Hidden Blade", title: "Card", text: "Text der Karte...", source: "Origins Errata" }
+            // --- CORE RULES BEISPIELE (Auszug) ---
+            { id: "002", title: "Golden Rule", text: "Card text supersedes rules text. Whenever a card fundamentally contradicts the rules, the card's indication is what is true.", source: "Core Rules" },
+            { id: "054", title: "Silver Rule", text: "Can't beats Can. Cards that forbid actions supersede cards that allow them.", source: "Core Rules" },
+            { id: "747.1", title: "Weaponmaster", text: "Weaponmaster is a Triggered Ability keyword. Allows you to pay Equip cost at a discount.", source: "Core Rules" },
+            
+            // --- SPIRITFORGED ERRATA ---
+            { id: "Tianna Crownguard", title: "Spiritforged Errata", text: "[Deflect] While I'm at a battlefield, opponents can't gain points.", old: "...opponents can't score points.", source: "Spiritforged Errata" },
+            { id: "Void Rush", title: "Spiritforged Errata", text: "Reveal top 2. Banish one, play it (cost -2). Draw others.", source: "Spiritforged Errata" },
+            { id: "Blood Rush", title: "Spiritforged Errata", text: "[Action] [Repeat] [1]: Give a unit [Assault 2] this turn.", source: "Spiritforged Errata" },
+
+            // --- ORIGINS ERRATA ---
+            { id: "Falling Star", title: "Origins Errata", text: "Deal 3 to a unit. Deal 3 to a unit.", old: "Do this twice: Deal 3...", source: "Origins Errata" },
+            { id: "Hidden Blade", title: "Origins Errata", text: "[Hidden] When you play me, you may choose a friendly unit. Move me to its location and it to my original location.", source: "Origins Errata" },
+            { id: "Unforgiven", title: "Origins Errata", text: "[2], [E]: Move a friendly unit to or from its base.", old: "...from your base.", source: "Origins Errata" },
+
+            // --- KEYWORDS & FAQ ---
+            { id: "Deflect", title: "Keyword", text: "Opponents must pay [A] to choose me with a spell or ability.", source: "FAQ / Keywords" },
+            { id: "Sealed Rules", title: "Gameplay", text: "Main Deck min 25 cards. Unique keyword does not apply.", source: "Sealed Rules" }
         ];
 
-        const fuse = new Fuse(database, { keys: ['id', 'text', 'title'], threshold: 0.3 });
+        // Fuse.js Konfiguration für unscharfe Suche
+        const options = {
+            keys: ['id', 'text', 'source', 'title'],
+            threshold: 0.3,
+            ignoreLocation: true
+        };
 
-        document.getElementById('search').addEventListener('input', (e) => {
-            const results = fuse.search(e.target.value);
-            const container = document.getElementById('results');
-            container.innerHTML = results.map(r => `
-                <div class="result-card">
-                    <div class="source-tag">${r.item.source}</div>
-                    <div class="rule-id">${r.item.id}</div>
-                    <p>${r.item.text}</p>
-                </div>
-            `).join('');
+        const fuse = new Fuse(database, options);
+        const searchInput = document.getElementById('search');
+        const resultsContainer = document.getElementById('results');
+
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value;
+            if (query.length < 2) {
+                resultsContainer.innerHTML = '';
+                return;
+            }
+
+            const results = fuse.search(query);
+            
+            resultsContainer.innerHTML = results.map(r => {
+                const item = r.item;
+                return `
+                    <div class="result-card">
+                        <span class="source-badge">${item.source}</span>
+                        <span class="rule-id">${item.id} ${item.title ? ' - ' + item.title : ''}</span>
+                        <span class="new-text">${item.text}</span>
+                        ${item.old ? `<span class="old-text">ALT: ${item.old}</span>` : ''}
+                    </div>
+                `;
+            }).join('');
         });
     </script>
 </body>

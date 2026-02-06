@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riftbound Rulebook Search</title>
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
+    <style>
+        :root { --primary: #0070f3; --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; }
+        .search-box { width: 100%; padding: 15px; border-radius: 8px; border: none; font-size: 18px; margin-bottom: 20px; box-sizing: border-box; }
+        .result-card { background: var(--card); padding: 15px; margin-bottom: 10px; border-radius: 8px; border-left: 5px solid var(--primary); }
+        .source-tag { font-size: 0.8em; color: #888; text-transform: uppercase; }
+        .rule-id { font-weight: bold; color: var(--primary); }
+        .highlight { background: yellow; color: black; }
+    </style>
+</head>
+<body>
+
+    <input type="text" id="search" class="search-box" placeholder="Suche nach 312.1b, Deflect, Hidden Blade...">
+    <div id="results"></div>
+
+    <script>
+        const database = [
+            { id: "312.1b", title: "Timing", text: "Passage aus Core Rules...", source: "Core Rules" },
+            { id: "Deflect", title: "Keyword", text: "Opponents must pay [A] to choose me...", source: "Spiritforged Errata" },
+            { id: "Hidden Blade", title: "Card", text: "Text der Karte...", source: "Origins Errata" }
+        ];
+
+        const fuse = new Fuse(database, { keys: ['id', 'text', 'title'], threshold: 0.3 });
+
+        document.getElementById('search').addEventListener('input', (e) => {
+            const results = fuse.search(e.target.value);
+            const container = document.getElementById('results');
+            container.innerHTML = results.map(r => `
+                <div class="result-card">
+                    <div class="source-tag">${r.item.source}</div>
+                    <div class="rule-id">${r.item.id}</div>
+                    <p>${r.item.text}</p>
+                </div>
+            `).join('');
+        });
+    </script>
+</body>
+</html>
